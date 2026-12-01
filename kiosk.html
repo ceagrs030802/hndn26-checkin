@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Check-in HNDN 2026</title>
+<script src="https://unpkg.com/jsqr@1.4.0/dist/jsQR.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@700;800;900&display=swap">
+<style>
+/* Kiosk khách tự check-in: iPad (hoặc MacBook) đặt ở bàn đón tiếp, camera trước quay về phía khách.
+   Khách đưa mã QR → máy báo tên + vị trí ngồi, màn hình Welcome board chào khách. Chạm logo 3 lần để mở menu nhân viên. */
+:root {
+  --navy: #040d2e; --blue: #1463ff; --cyan: #5ce1e6; --violet: #7b5cff; --orange: #ff7a12; --ink: #eaf1ff; --muted: #9fb3e0;
+  --line: rgba(159, 192, 255, .2); --glass: rgba(10, 28, 84, .6);
+  --display: "Inter Tight", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif;
+  --cam: min(62vw, 52vh);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { background: var(--navy); color: var(--ink); font-family: var(--body); overflow: hidden; user-select: none; -webkit-user-select: none; }
+.bg { position: fixed; inset: 0; background:
+  radial-gradient(60% 50% at 20% 15%, rgba(20, 99, 255, .35), transparent 70%),
+  radial-gradient(50% 45% at 85% 90%, rgba(255, 122, 18, .25), transparent 70%),
+  linear-gradient(180deg, #06133f, #040d2e); }
+.bg::after { content: ""; position: absolute; inset: 0; opacity: .35;
+  background-image: linear-gradient(rgba(92, 225, 230, .12) 1px, transparent 1px), linear-gradient(90deg, rgba(92, 225, 230, .12) 1px, transparent 1px);
+  background-size: 48px 48px; -webkit-mask-image: radial-gradient(70% 60% at 50% 50%, #000, transparent); mask-image: radial-gradient(70% 60% at 50% 50%, #000, transparent); }
+
+.wrap { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: max(3vh, env(safe-area-inset-top)) 5vw max(3vh, env(safe-area-inset-bottom)); text-align: center; }
+.top { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
+.logo { background: #fff; border-radius: 12px; padding: 8px 14px; display: inline-flex; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); cursor: default; }
+.logo img { height: clamp(48px, 8vh, 90px); display: block; }
+.eyebrow { font-family: var(--display); font-weight: 800; letter-spacing: .35em; text-transform: uppercase; font-size: clamp(11px, 1.6vh, 16px); color: var(--cyan); }
+h1 { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 5.2vh, 60px); line-height: 1.05; letter-spacing: -.02em; }
+h1 span { background: linear-gradient(90deg, #fff, #9fc0ff 45%, var(--orange)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* khung camera */
+.cam { position: relative; width: var(--cam); height: var(--cam); border-radius: 28px; overflow: hidden; background: radial-gradient(circle, #0a2a8a, #020b30);
+  box-shadow: 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, .5), 0 0 80px rgba(20, 99, 255, .35); }
+#vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.cam .c { position: absolute; z-index: 2; width: 20%; height: 20%; border: 6px solid var(--cyan); filter: drop-shadow(0 0 10px var(--cyan)); }
+.cam .tl { left: 9%; top: 9%; border-right: 0; border-bottom: 0; border-radius: 16px 0 0 0; }
+.cam .tr { right: 9%; top: 9%; border-left: 0; border-bottom: 0; border-radius: 0 16px 0 0; }
+.cam .bl { left: 9%; bottom: 9%; border-right: 0; border-top: 0; border-radius: 0 0 0 16px; }
+.cam .br { right: 9%; bottom: 9%; border-left: 0; border-top: 0; border-radius: 0 0 16px 0; }
+.cam .beam { position: absolute; z-index: 2; left: 11%; right: 11%; height: 4px; top: 12%; border-radius: 4px; background: var(--orange);
+  box-shadow: 0 0 20px var(--orange); animation: beam 2.2s ease-in-out infinite alternate; }
+@keyframes beam { to { top: 86%; } }
+.cam-msg { position: absolute; inset: 0; z-index: 3; display: none; place-items: center; padding: 12%; font-weight: 700; font-size: clamp(15px, 2.2vh, 22px);
+  line-height: 1.4; background: rgba(4, 13, 46, .85); cursor: pointer; }
+.cam-msg.on { display: grid; }
+
+.hint b { display: block; font-family: var(--display); font-weight: 800; font-size: clamp(22px, 3.6vh, 40px); }
+.hint b .arrow { display: inline-block; color: var(--orange); animation: bob 1.2s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+.hint p { margin-top: .8vh; color: var(--muted); font-size: clamp(14px, 2vh, 20px); }
+.foot { font-size: clamp(12px, 1.6vh, 16px); color: var(--muted); }
+.foot .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 10px #3ddc84; margin-right: 6px; }
+.foot .dot.off { background: #ff5577; box-shadow: 0 0 10px #ff5577; }
+
+/* kết quả */
+.res { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 6vh 6vw; text-align: center; opacity: 0; pointer-events: none;
+  transition: opacity .3s; }
+.res.on { opacity: 1; pointer-events: auto; }
+.wrap { transition: opacity .3s, filter .3s; }
+body.showing .wrap { opacity: .12; filter: blur(6px); }
+.res.ok { background: radial-gradient(70% 60% at 50% 40%, rgba(20, 99, 255, .55), rgba(4, 13, 46, .97) 72%); }
+.res.again { background: radial-gradient(70% 60% at 50% 40%, rgba(255, 166, 0, .45), rgba(4, 13, 46, .97) 72%); }
+.res.bad { background: radial-gradient(70% 60% at 50% 40%, rgba(220, 40, 80, .55), rgba(4, 13, 46, .97) 72%); }
+.res.wait { background: radial-gradient(70% 60% at 50% 40%, rgba(20, 99, 255, .35), rgba(4, 13, 46, .97) 72%); }
+.res.wait .bar { display: none; }
+.res .spin { width: clamp(70px, 11vh, 120px); height: clamp(70px, 11vh, 120px); margin: 0 auto 2.4vh; border-radius: 50%;
+  border: clamp(6px, .9vh, 10px) solid rgba(255, 255, 255, .15); border-top-color: #4fe3ff; border-right-color: #ff7a12; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.res .wt { font-family: var(--display); font-weight: 800; font-size: clamp(26px, 4.6vh, 48px); color: #fff; }
+.res .ws { margin-top: 1vh; font-size: clamp(14px, 2.2vh, 22px); color: #b8c6ea; letter-spacing: .08em; }
+.res .in { max-width: 900px; transform: translateY(20px) scale(.97); transition: transform .45s cubic-bezier(.2, .9, .3, 1.2); }
+.res.on .in { transform: none; }
+.res .icon { width: clamp(70px, 11vh, 120px); height: clamp(70px, 11vh, 120px); margin: 0 auto 2vh; border-radius: 50%; display: grid; place-items: center;
+  font-size: clamp(36px, 6vh, 64px); font-weight: 900; color: #fff; background: #12b76a; box-shadow: 0 0 0 12px rgba(18, 183, 106, .2), 0 0 60px rgba(18, 183, 106, .6); }
+.res.again .icon { background: #f59e0b; box-shadow: 0 0 0 12px rgba(245, 158, 11, .2), 0 0 60px rgba(245, 158, 11, .6); }
+.res.bad .icon { background: #e11d48; box-shadow: 0 0 0 12px rgba(225, 29, 72, .2), 0 0 60px rgba(225, 29, 72, .6); }
+.res .hello { font-family: var(--display); font-weight: 800; letter-spacing: .3em; text-transform: uppercase; font-size: clamp(13px, 2vh, 20px); color: var(--cyan); }
+.res .lg { display: inline-flex; align-items: center; justify-content: center; height: clamp(60px, 10vh, 110px); max-width: 60vw; margin: 0 auto 1.6vh; padding: 1.2vh 2.4vw; border-radius: 16px; background: #fff; box-shadow: 0 0 40px rgba(70, 140, 255, .6); }
+.res .lg img { max-height: 100%; max-width: 100%; object-fit: contain; }
+.res .nm { margin-top: 1vh; font-family: var(--display); font-weight: 900; font-size: clamp(36px, 7vh, 84px); line-height: 1.05; letter-spacing: -.02em; }
+.res .co { margin-top: 1.2vh; font-size: clamp(16px, 2.6vh, 28px); color: #cfdcff; font-weight: 600; }
+.res .seat { display: inline-block; margin-top: 3.4vh; padding: 2vh 4vw; border-radius: 22px;
+  background: linear-gradient(135deg, rgba(20, 99, 255, .95), rgba(123, 92, 255, .9) 55%, rgba(255, 122, 18, .95)); box-shadow: 0 0 60px rgba(20, 99, 255, .5); }
+.res .seat small { display: block; font-size: clamp(11px, 1.6vh, 16px); letter-spacing: .3em; font-weight: 800; opacity: .9; }
+.res .seat b { display: block; margin-top: .6vh; font-family: var(--display); font-weight: 900; font-size: clamp(30px, 6vh, 72px); line-height: 1.05; }
+.res .msg { margin-top: 1vh; font-family: var(--display); font-weight: 800; font-size: clamp(26px, 4.6vh, 52px); line-height: 1.15; }
+.res .sub { margin-top: 2vh; font-size: clamp(14px, 2vh, 20px); color: var(--muted); }
+.res .bar { width: min(420px, 60vw); height: 5px; margin: 3.4vh auto 0; border-radius: 9px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.res .bar i { display: block; height: 100%; width: 100%; background: var(--cyan); transform-origin: left; }
+.res.on .bar i { animation: shrink var(--t, 5s) linear forwards; }
+@keyframes shrink { to { transform: scaleX(0); } }
+
+
+/* màn check-in thành công: cùng giao diện với Welcome board */
+:root { --u: 1vh; }
+@media (orientation: portrait) { :root { --u: 1.18vw; } }
+.res.welcome { background: #030a2a; padding: 0; overflow: hidden; }
+.res .w-bgset { position: absolute; inset: 0; display: none; }
+.res.welcome .w-bgset { display: block; }
+.res.welcome .in { position: relative; max-width: none; width: 100%; display: flex; flex-direction: column; align-items: center; }
+.res.welcome .bar { position: absolute; left: 50%; bottom: calc(-6 * var(--u)); margin: 0; transform: translateX(-50%); }
+/* ---------- màn chào mừng: theo key visual (tia sáng xanh – cam hội tụ về điểm sáng), logo DN, tên, ghế + sơ đồ ---------- */
+.w-kv { position: absolute; inset: -4%; background: url("https://careerhub.huflit.edu.vn/wp-content/publicmedia/2026/10/Banner.jpg") 70% center/cover; opacity: 0; }
+.res.welcome.on .w-kv { animation: kvIn 10s ease-out forwards; }
+@keyframes kvIn { 0% { opacity: 0; transform: scale(1.2); } 12% { opacity: .5; } 100% { opacity: .38; transform: scale(1.03); } }
+.w-shade { position: absolute; inset: 0;
+  background: radial-gradient(55% 50% at 50% 46%, rgba(4, 13, 46, .15), rgba(3, 10, 42, .9) 78%),
+              linear-gradient(180deg, rgba(3, 10, 42, .7), transparent 28%, transparent 68%, rgba(3, 10, 42, .95)); }
+/* tia sáng chạy về điểm hội tụ ở giữa, như các mũi tên trong key visual */
+.w-beams { position: absolute; left: 50%; top: 46%; width: 0; height: 0; }
+.w-beams i { position: absolute; left: 0; top: 0; width: 130vmax; height: calc(.45 * var(--u)); margin-top: calc(-.225 * var(--u)); transform-origin: 0 50%;
+  transform: rotate(var(--a)); border-radius: 99px; opacity: 0; background-repeat: no-repeat; background-size: 34vmax 100%;
+  background-image: linear-gradient(90deg, rgba(150, 200, 255, 0), rgba(150, 200, 255, .95) 70%, #fff); }
+.w-beams i.o { background-image: linear-gradient(90deg, rgba(255, 150, 60, 0), rgba(255, 140, 40, .95) 70%, #fff3e0); height: calc(.7 * var(--u)); }
+.res.welcome.on .w-beams i { animation: streak var(--d, 2.4s) linear var(--w, 0s) infinite; }
+@keyframes streak { 0% { background-position: 130vmax 0; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { background-position: -34vmax 0; opacity: 0; } }
+.w-core { position: absolute; left: 50%; top: 46%; width: calc(70 * var(--u)); height: calc(70 * var(--u)); margin: calc(-35 * var(--u)) 0 0 calc(-35 * var(--u)); border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .55), rgba(90, 160, 255, .35) 22%, rgba(20, 99, 255, .12) 45%, transparent 68%); opacity: 0; }
+.res.welcome.on .w-core { animation: core 1.2s ease-out forwards, breathe 3.2s ease-in-out 1.2s infinite; }
+@keyframes core { 0% { opacity: 0; transform: scale(.2); } 40% { opacity: 1; transform: scale(1.25); } 100% { opacity: .75; transform: scale(1); } }
+@keyframes breathe { 50% { opacity: .5; transform: scale(1.08); } }
+.ring { position: absolute; left: 50%; top: 46%; width: calc(20 * var(--u)); height: calc(20 * var(--u)); margin: calc(-10 * var(--u)) 0 0 calc(-10 * var(--u)); border-radius: 50%;
+  border: calc(.4 * var(--u)) solid #6aa8ff; opacity: 0; }
+.res.welcome.on .ring { animation: ring 1.8s cubic-bezier(.1, .7, .2, 1) forwards; }
+.res.welcome.on .ring.r2 { animation-delay: .25s; border-color: var(--orange); }
+.res.welcome.on .ring.r3 { animation-delay: .5s; border-color: #fff; }
+@keyframes ring { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(9); opacity: 0; } }
+
+.w-inner { position: relative; width: min(92vw, calc(160 * var(--u))); display: flex; flex-direction: column; align-items: center; perspective: 1200px; }
+.w-hello { display: flex; align-items: center; gap: 2vw; font-style: italic; font-weight: 400; font-size: calc(4 * var(--u)); color: #dbe7ff;
+  opacity: 0; transform: translateY(calc(2 * var(--u))); }
+.w-hello::before, .w-hello::after { content: ""; width: calc(12 * var(--u)); height: 2px; background: linear-gradient(90deg, transparent, #6aa8ff); box-shadow: 0 0 10px #6aa8ff; }
+.w-hello::after { background: linear-gradient(270deg, transparent, #6aa8ff); }
+.w-logo { position: relative; overflow: hidden; margin-top: calc(3 * var(--u)); height: calc(16 * var(--u)); min-width: calc(16 * var(--u)); max-width: calc(52 * var(--u));
+  padding: calc(2 * var(--u)) calc(3.2 * var(--u)); border-radius: calc(2.6 * var(--u)); background: #fff; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 calc(.5 * var(--u)) rgba(255, 255, 255, .18), 0 0 calc(9 * var(--u)) rgba(70, 140, 255, .75); opacity: 0; transform: scale(.5) rotateX(60deg); }
+.w-logo img { height: 100%; width: auto; max-width: calc(46 * var(--u)); object-fit: contain; display: block; }
+.w-logo.mono { width: calc(16 * var(--u)); padding: 0; background: linear-gradient(135deg, #1463ff, #5b6cff 50%, #ff7a12); color: #fff;
+  font-family: var(--display); font-weight: 900; font-size: calc(6 * var(--u)); letter-spacing: -.02em; }
+.w-logo.none { display: none; }
+.w-logo::after { content: ""; position: absolute; top: -60%; left: -70%; width: 40%; height: 220%; transform: rotate(20deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9), transparent); }
+.res.welcome.on .w-logo { animation: logoIn 1s cubic-bezier(.2, 1.3, .3, 1) .35s forwards; }
+.res.welcome.on .w-logo::after { animation: shine 1.3s ease 1.4s; }
+@keyframes logoIn { to { opacity: 1; transform: none; } }
+@keyframes shine { to { left: 140%; } }
+.w-name { margin-top: calc(3 * var(--u)); font-family: var(--display); font-weight: 900; font-size: calc(11.5 * var(--u)); line-height: 1.02; letter-spacing: -.03em;
+  text-shadow: 0 0 calc(4 * var(--u)) rgba(80, 150, 255, .55); }
+.w-name .w { display: inline-block; opacity: 0; transform: translateY(calc(6 * var(--u))) rotateX(-70deg); filter: blur(10px); margin: 0 .16em; }
+.w-title { margin-top: calc(1.8 * var(--u)); font-size: calc(3.2 * var(--u)); color: #b9caf0; font-weight: 600; opacity: 0; transform: translateY(calc(2 * var(--u))); }
+.w-company { margin-top: calc(.6 * var(--u)); font-family: var(--display); font-weight: 800; font-size: calc(4.2 * var(--u)); text-transform: uppercase; letter-spacing: .02em;
+  background: linear-gradient(90deg, #ffffff, #cfe0ff 60%, #ffb36b); -webkit-background-clip: text; background-clip: text; color: transparent;
+  opacity: 0; transform: translateY(calc(2 * var(--u))); }
+.w-seat { display: flex; align-items: stretch; gap: calc(3 * var(--u)); margin-top: calc(4 * var(--u)); padding: calc(2 * var(--u)); border-radius: calc(3.2 * var(--u));
+  background: rgba(8, 26, 86, .62); border: 1px solid rgba(140, 180, 255, .3); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 calc(2 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, .35); opacity: 0; transform: translateY(calc(5 * var(--u))) scale(.92); }
+.w-badge { min-width: calc(26 * var(--u)); padding: calc(2.4 * var(--u)) calc(3 * var(--u)); border-radius: calc(2.4 * var(--u)); display: flex; flex-direction: column; justify-content: center;
+  background: linear-gradient(135deg, #1463ff, #3f6bff 50%, #ff7a12); box-shadow: 0 0 calc(7 * var(--u)) rgba(20, 99, 255, .6); }
+.w-badge small { font-size: calc(1.8 * var(--u)); letter-spacing: .18em; font-weight: 800; text-transform: uppercase; opacity: .9; }
+.w-badge b { font-family: var(--display); font-weight: 900; font-size: calc(12 * var(--u)); line-height: 1; margin-top: calc(.6 * var(--u)); }
+.w-side { display: flex; align-items: center; gap: calc(3 * var(--u)); text-align: left; }
+.w-side[hidden] { display: none; }
+.w-side .ln b { display: block; font-family: var(--display); font-weight: 800; font-size: calc(3.8 * var(--u)); }
+.w-side .ln span { display: block; margin-top: calc(.6 * var(--u)); font-size: calc(2.2 * var(--u)); color: #b9caf0; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+.w-side .ln em { display: inline-block; margin-top: calc(1.6 * var(--u)); padding: calc(.6 * var(--u)) calc(1.6 * var(--u)); border-radius: 99px; font-style: normal;
+  font-size: calc(1.8 * var(--u)); font-weight: 700; color: #ffd2a8; border: 1px solid rgba(255, 160, 80, .5); background: rgba(255, 122, 18, .12); }
+.w-map svg { height: calc(26 * var(--u)); width: auto; display: block; }
+.w-foot { margin-top: calc(3.4 * var(--u)); font-size: calc(2.2 * var(--u)); color: #9fb3e0; opacity: 0; }
+.w-foot b { color: #fff; font-weight: 700; }
+.res.welcome.on .w-hello, .res.welcome.on .w-title, .res.welcome.on .w-company, .res.welcome.on .w-foot { animation: up .8s cubic-bezier(.2, .8, .2, 1) forwards; }
+.res.welcome.on .w-hello { animation-delay: .15s; }
+.res.welcome.on .w-name .w { animation: word .9s cubic-bezier(.2, .8, .2, 1) forwards; }
+.res.welcome.on .w-title { animation-delay: 1.15s; }
+.res.welcome.on .w-company { animation-delay: 1.3s; }
+.res.welcome.on .w-seat { animation: pop 1s cubic-bezier(.2, 1.25, .3, 1) 1.6s forwards; }
+.res.welcome.on .w-badge { animation: glow 2.4s ease-in-out 2.6s infinite; }
+.res.welcome.on .w-foot { animation-delay: 2.2s; }
+@keyframes up { to { opacity: 1; transform: none; } }
+@keyframes word { to { opacity: 1; transform: none; filter: none; } }
+@keyframes pop { to { opacity: 1; transform: none; } }
+@keyframes glow { 50% { box-shadow: 0 0 calc(12 * var(--u)) rgba(255, 122, 18, .75); } }
+/* màn ngang: thu gọn để vừa chiều cao */
+@media (orientation: landscape) {
+  .w-inner { margin-top: calc(6 * var(--u)); }
+  .w-hello { font-size: calc(3.2 * var(--u)); }
+  .w-logo { height: calc(12 * var(--u)); margin-top: calc(2 * var(--u)); }
+  .w-logo.mono { width: calc(12 * var(--u)); font-size: calc(4.6 * var(--u)); }
+  .w-name { font-size: calc(9.5 * var(--u)); margin-top: calc(2 * var(--u)); }
+  .w-title { font-size: calc(2.8 * var(--u)); }
+  .w-company { font-size: calc(3.4 * var(--u)); }
+  .w-seat { margin-top: calc(3 * var(--u)); }
+  .w-badge b { font-size: calc(9.5 * var(--u)); }
+  .w-map svg { height: calc(21 * var(--u)); }
+}
+/* màn dọc: ô ghế bên trái, sơ đồ bên phải, dòng chữ nằm dưới ô ghế */
+@media (orientation: portrait) {
+  .w-seat { display: grid; grid-template-columns: auto auto; column-gap: calc(4 * var(--u)); row-gap: calc(2 * var(--u)); align-items: center; }
+  .w-side { display: contents; }
+  .w-side .ln { grid-column: 1; grid-row: 2; }
+  .w-map { grid-column: 2; grid-row: 1 / span 2; }
+  .w-badge { grid-column: 1; grid-row: 1; }
+  .w-side .ln b { font-size: calc(3.6 * var(--u)); }
+  .w-side .ln span { font-size: calc(2 * var(--u)); letter-spacing: .04em; }
+  .w-map svg { height: calc(34 * var(--u)); }
+}
+
+
+/* đăng nhập + menu nhân viên */
+.panel { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(4, 13, 46, .9); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.panel[hidden] { display: none; }
+.panel form, .panel .box { width: min(440px, 92vw); padding: 28px; border-radius: 20px; background: var(--glass); border: 1px solid var(--line); text-align: center; }
+.panel h2 { font-family: var(--display); font-size: 24px; margin-bottom: 6px; }
+.panel p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.panel input { width: 100%; margin: 16px 0 12px; padding: 14px 16px; font: 700 20px var(--display); letter-spacing: .2em; text-align: center; text-transform: uppercase;
+  border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
+.panel input#apiUrl { font-size: 13px; letter-spacing: 0; text-transform: none; }
+.panel button { width: 100%; margin-top: 8px; padding: 14px; border: 0; border-radius: 12px; font: 800 16px var(--display); color: #fff; cursor: pointer;
+  background: linear-gradient(90deg, var(--blue), var(--violet), var(--orange)); }
+.panel button.ghost { background: rgba(255, 255, 255, .08); border: 1px solid var(--line); }
+.panel .err { min-height: 20px; margin-top: 10px; color: #ff8aa0; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="wrap">
+  <div class="top">
+    <div class="logo" id="logo"><img src="https://careerhub.huflit.edu.vn/wp-content/publicmedia/2026/08/Logo-song-ngu-dung-scaled.png" alt="HUFLIT"></div>
+    <div class="eyebrow" id="quay">Hội nghị Doanh nghiệp HUFLIT · Lần III · 2026</div>
+    <h1>Chào mừng <span>Quý khách</span></h1>
+  </div>
+  <div class="cam"><video id="vid" muted playsinline autoplay></video><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><div class="beam"></div>
+    <div class="cam-msg" id="camMsg"></div></div>
+  <div class="hint"><b><span class="arrow">▲</span> Đưa mã QR check-in vào khung</b>
+    <p>Mã QR trong thư mời, trên điện thoại hoặc bản in</p></div>
+  <div class="foot"><span class="dot" id="net"></span><span id="footTxt">Quên mã? Mời Quý khách liên hệ nhân viên hỗ trợ bên cạnh</span></div>
+</div>
+
+<div class="res" id="res"><div class="w-bgset"><div class="w-kv"></div><div class="w-shade"></div><div class="w-beams" id="wBeams"></div><div class="w-core"></div><i class="ring"></i><i class="ring r2"></i><i class="ring r3"></i></div><div class="in" id="resIn"></div></div>
+
+<div class="panel" id="gate" hidden>
+  <form id="gateForm" autocomplete="off">
+    <h2>Kiosk check-in</h2>
+    <p>Nhập mã PIN bàn check-in (tab CauHinh trong Google Sheet). Máy sẽ tự nhớ.</p>
+    <input id="apiUrl" spellcheck="false" placeholder="Dán link /exec của Apps Script" hidden>
+    <input id="pin" spellcheck="false" placeholder="MÃ PIN">
+    <button type="submit">Bắt đầu</button>
+    <div class="err" id="gateErr"></div>
+  </form>
+</div>
+
+<div class="panel" id="staff" hidden>
+  <div class="box">
+    <h2>Menu nhân viên</h2>
+    <p id="staffInfo">Đã đón 0 / 0 khách</p>
+    <button type="button" id="mFull">Toàn màn hình</button>
+    <button type="button" id="mCam" class="ghost">Đổi camera</button>
+    <button type="button" id="mBoard" class="ghost">Mở Welcome board (kéo sang màn hình 2)</button>
+    <button type="button" id="mOut" class="ghost">Đăng xuất (nhập lại PIN)</button>
+    <button type="button" id="mClose" class="ghost">Đóng</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ===== CẤU HÌNH =====
+  // Link Ứng dụng web (/exec) của project Apps Script check-in (giống welcome-board.html)
+  var API = 'https://script.google.com/macros/s/AKfycbx4zygakjnUJxnyfKvKFT7HS_Wkb7v5UzM2EuxKwbguG7Kklw8pJSiOm8L3lPihBVWGEg/exec';
+  // Welcome board mở từ menu nhân viên (cùng thư mục, hoặc link trang trên careerhub). Board mặc định không dùng camera
+  var BOARD_URL = 'welcome-board.html';
+  var SHOW_MS = 5000;   // thời gian hiện kết quả cho mỗi khách
+
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search), DEMO = !!params.get('demo');
+  // Số trạm: iPad 1 mở checkin-kiosk.html?tram=1 (đi cặp với welcome-board.html?tram=1), iPad 2 mở ?tram=2
+  var TRAM = (params.get('tram') || '').trim();
+  // Tên quầy hiện trên đầu kiosk: ?tram=dn → Quầy Doanh nghiệp, ?tram=gv → Quầy Thầy cô & Sinh viên
+  var QUAY = { dn: 'Quầy Doanh nghiệp', gv: 'Quầy Thầy cô & Sinh viên' };
+  if (QUAY[TRAM.toLowerCase()]) document.getElementById('quay').textContent = QUAY[TRAM.toLowerCase()] + ' · HNDN 2026';
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  if (!/^https:\/\/script\.google\.com\//.test(API)) API = params.get('api') || store.get('hndn26-api') || '';
+  var token = store.get('hndn26-kiosk-token'), total = { checked: 0, total: 0 };
+  var bc = null;
+  try { bc = new BroadcastChannel('hndn26-checkin'); } catch (e) {}
+
+  function api(body) { return fetch(API, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  function stats(s) { if (s) { total = s; $('staffInfo').textContent = 'Đã đón ' + s.checked + ' / ' + s.total + ' khách'; } }
+  // Báo cho Welcome board trên cùng máy (màn hình 2) ngay lập tức, không chờ lượt hỏi Google Sheet
+  function tellBoard(guest, s) {
+    if (guest && TRAM) guest.st = guest.st || TRAM;
+    var msg = { guest: guest, stats: s };
+    if (bc) try { bc.postMessage(msg); } catch (e) {}
+    store.set('hndn26-ci-event', JSON.stringify(msg));
+  }
+
+  // ===== âm thanh =====
+  var actx = null;
+  function tone(freqs, type) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var t = actx.currentTime;
+      freqs.forEach(function (f, i) {
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t + i * .11); g.gain.exponentialRampToValueAtTime(.18, t + i * .11 + .02);
+        g.gain.exponentialRampToValueAtTime(.0001, t + i * .11 + .35);
+        o.connect(g); g.connect(actx.destination); o.start(t + i * .11); o.stop(t + i * .11 + .4);
+      });
+    } catch (e) {}
+  }
+  document.addEventListener('pointerdown', function () { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }, { once: true });
+
+  // ===== hiện kết quả =====
+  var resTimer = 0, showing = false;
+  function result(kind, build, ms) {
+    var r = $('res'), inEl = $('resIn');
+    inEl.textContent = '';
+    build(inEl);
+    var bar = document.createElement('div'); bar.className = 'bar'; bar.innerHTML = '<i></i>'; inEl.appendChild(bar);
+    r.style.setProperty('--t', (ms / 1000) + 's');
+    r.className = 'res'; void r.offsetWidth; r.className = 'res on ' + kind;
+    showing = true; document.body.classList.add('showing'); clearTimeout(resTimer);
+    resTimer = setTimeout(hideResult, ms);
+  }
+  function hideResult() { $('res').className = 'res'; showing = false; document.body.classList.remove('showing'); }
+  $('res').addEventListener('click', hideResult);
+  function logoSrc(u) {
+    u = String(u || '').trim();
+    var m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
+    if (m) return 'https://lh3.googleusercontent.com/d/' + m[1];
+    return /^https:\/\//.test(u) || /^data:image\//.test(u) ? u : '';
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // ===== chỗ ngồi: số ghế đánh theo dãy (E1 … E18, ghế 1 gần sân khấu). Sửa số ghế mỗi dãy cho khớp sơ đồ thật =====
+  var SEAT_ROWS = { A: 21, B: 21, C: 21, D: 21, E: 21, F: 21, G: 21, H: 21 };   // mỗi dãy 7 bàn: khối trái A–D (67 DN + 14 SV), khối phải E–H (60 Thầy cô + 22 SV), theo so-do-cho-ngoi.html
+  var DN_ROWS = 'ABCD';          // dãy của Doanh nghiệp (bên trái); các dãy còn lại là Thầy cô & Sinh viên (bên phải)
+  function parseSeat(s) {
+    var t = String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/Đ/g, 'D');
+    var re = /\b([A-Z])\s*[-.·:]?\s*(?:GHE\s*(?:SO\s*)?)?(\d{1,2})\b/g, m;
+    while ((m = re.exec(t))) if (SEAT_ROWS[m[1]] && +m[2] >= 1 && +m[2] <= SEAT_ROWS[m[1]]) return { row: m[1], no: +m[2], code: m[1] + (+m[2]) };
+    return null;
+  }
+  function mapSvg(st) {
+    var rows = Object.keys(SEAT_ROWS), max = Math.max.apply(null, rows.map(function (r) { return SEAT_ROWS[r]; }));
+    var cw = 2.2, gap = 2.6, top = 3.2, sh = 1.15, out = [], x = 0, W, H = top + max * sh + 1.8;
+    var xs = rows.map(function (r) { var v = x; x += cw + (r === DN_ROWS.slice(-1) ? gap : 0); return v; });
+    W = x - (cw - 1.2);
+    out.push('<rect x="' + (W / 2 - 4) + '" y="0" width="8" height="1.6" rx=".4" fill="#ff7a12"/><text x="' + W / 2 + '" y="1.15" font-size=".95" text-anchor="middle" fill="#fff" font-weight="800" font-family="Inter,sans-serif">SÂN KHẤU</text>');
+    rows.forEach(function (r, i) {
+      var on = r === st.row, dn = DN_ROWS.indexOf(r) > -1, base = dn ? '#5b8cff' : '#ffa45c';
+      if (on) out.push('<rect x="' + (xs[i] - .5) + '" y="' + (top - 1.9) + '" width="2.2" height="' + (SEAT_ROWS[r] * sh + 2.3) + '" rx=".5" fill="rgba(255,255,255,.14)" stroke="#fff" stroke-width=".12"/>');
+      out.push('<text x="' + (xs[i] + .6) + '" y="' + (top - .55) + '" font-size=".95" text-anchor="middle" fill="' + (on ? '#fff' : '#9fb3e0') + '" font-weight="800" font-family="Inter,sans-serif">' + r + '</text>');
+      for (var k = 1; k <= SEAT_ROWS[r]; k++) {
+        var y = top + (k - 1) * sh, me = on && k === st.no;
+        if (!me) out.push('<rect x="' + xs[i] + '" y="' + y + '" width="1.2" height=".85" rx=".2" fill="' + base + '" opacity="' + (on ? .9 : .38) + '"/>');
+      }
+    });
+    var i0 = rows.indexOf(st.row), cy = top + (st.no - 1) * sh + .42, cxp = xs[i0] + .6;
+    out.push('<circle cx="' + cxp + '" cy="' + cy + '" r="1" fill="none" stroke="#ff7a12" stroke-width=".25"><animate attributeName="r" values=".8;2.2;.8" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur="1.4s" repeatCount="indefinite"/></circle>');
+    out.push('<circle cx="' + cxp + '" cy="' + cy + '" r=".75" fill="#ff7a12" stroke="#fff" stroke-width=".2"/>');
+    return '<svg viewBox="-.8 -.2 ' + (W + 1.6) + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">' + out.join('') + '</svg>';
+  }
+  var STOP = /^(cong|ty|cp|tnhh|mtv|tmcp|ngan|hang|tap|doan|co|phan|trach|nhiem|huu|han|jsc|ltd|co\.,|company|corporation|group|viet|nam|vn)$/;
+  function mono(el, company) {
+    var words = String(company || '').split(/\s+/).filter(function (w) { return w && !STOP.test(fold(w)); });
+    el.className = 'w-logo mono';
+    el.textContent = (words.slice(0, 2).map(function (w) { return w[0]; }).join('') || '★').toUpperCase();
+  }
+  function fold(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd'); }
+  // tia sáng nền (xanh + vài tia cam), góc ngẫu nhiên quanh điểm hội tụ
+  (function () {
+    var box = $('wBeams'), n = 26;
+    for (var k = 0; k < n; k++) {
+      var b = document.createElement('i'), a = (k / n) * 360 + (Math.random() * 10 - 5);
+      if (k % 5 === 2) b.className = 'o';
+      b.style.setProperty('--a', a + 'deg');
+      b.style.setProperty('--d', (1.8 + Math.random() * 1.6).toFixed(2) + 's');
+      b.style.setProperty('--w', (Math.random() * 1.6).toFixed(2) + 's');
+      box.appendChild(b);
+    }
+  })();
+
+  var WELCOME_MS = 9000;  // thời gian hiện màn chào sau khi quét thành công
+  // ?gon=1: iPad chỉ dùng để quét, màn chào lớn nằm trên tivi → iPad báo ngắn gọn 3 giây rồi quét khách tiếp
+  var GON = params.get('gon') === '1';
+  function welcome(g) {
+    if (GON) {
+      result(g.repeat ? 'again' : 'ok', function (box) {
+        var st = parseSeat(g.seat);
+        box.appendChild(el('div', 'icon', g.repeat ? '!' : '✓'));
+        box.appendChild(el('div', 'hello', g.repeat ? 'Đã check-in lúc ' + g.time : 'Check-in thành công'));
+        box.appendChild(el('div', 'nm', g.name));
+        var seat = el('div', 'seat'); seat.appendChild(el('small', '', 'GHẾ CỦA QUÝ KHÁCH')); seat.appendChild(el('b', '', st ? st.code : (g.seat || 'Mời liên hệ nhân viên')));
+        box.appendChild(seat);
+        box.appendChild(el('div', 'sub', 'Mời Quý khách xem màn hình chào bên cạnh'));
+      }, 3500);
+      tone(g.repeat ? [660, 660] : [784, 988, 1319], 'sine');
+      return;
+    }
+    result((g.repeat ? 'again' : 'ok') + ' welcome', function (box) {
+      var inner = el('div', 'w-inner');
+      inner.appendChild(el('div', 'w-hello', g.repeat ? 'Quý khách đã check-in lúc ' + g.time : 'Chào mừng Quý khách'));
+      var lg = el('div', 'w-logo none'), src = logoSrc(g.logo);
+      if (src) {
+        lg.className = 'w-logo';
+        var im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer';
+        im.onerror = function () { if (g.company) mono(lg, g.company); else lg.className = 'w-logo none'; };
+        im.src = src; lg.appendChild(im);
+      } else if (g.company) mono(lg, g.company);
+      inner.appendChild(lg);
+      var nm = el('div', 'w-name');
+      String(g.name || '').split(/\s+/).forEach(function (word, i) { var s = el('span', 'w', word); s.style.animationDelay = (.6 + i * .12) + 's'; nm.appendChild(s); });
+      if (String(g.name || '').length > 22) nm.style.fontSize = 'calc(8 * var(--u))';
+      inner.appendChild(nm);
+      if (g.title) inner.appendChild(el('div', 'w-title', g.title));
+      if (g.company) inner.appendChild(el('div', 'w-company', g.company));
+      var st = parseSeat(g.seat), seat = el('div', 'w-seat'), badge = el('div', 'w-badge');
+      badge.appendChild(el('small', '', 'Ghế của Quý khách'));
+      var no = el('b', '', st ? st.code : (g.seat || 'Mời liên hệ nhân viên'));
+      if (!st && String(g.seat || '').length > 5) no.style.fontSize = 'calc(3.6 * var(--u))';
+      badge.appendChild(no); seat.appendChild(badge);
+      if (st) {
+        var side = el('div', 'w-side'), ln = el('div', 'ln');
+        ln.appendChild(el('b', '', 'Dãy ' + st.row + ' · Ghế số ' + st.no));
+        ln.appendChild(el('span', '', DN_ROWS.indexOf(st.row) > -1 ? 'Khu Doanh nghiệp · bên trái' : 'Khu Thầy cô & Sinh viên · bên phải'));
+        ln.appendChild(el('em', '', '★ Bàn số 1 gần sân khấu'));
+        var mp = el('div', 'w-map'); mp.innerHTML = mapSvg(st);
+        side.appendChild(ln); side.appendChild(mp); seat.appendChild(side);
+      }
+      inner.appendChild(seat);
+      var foot = el('div', 'w-foot', (g.repeat ? 'Đã check-in lúc ' : 'Check-in lúc ') + g.time + ' · ');
+      foot.appendChild(el('b', '', 'Đồng kiến tạo giá trị hai chiều'));
+      inner.appendChild(foot);
+      box.appendChild(inner);
+    }, WELCOME_MS);
+    tone(g.repeat ? [660, 660] : [784, 988, 1319], 'sine');
+  }
+  function fail(msg) {
+    result('bad', function (box) {
+      box.appendChild(el('div', 'icon', '✕'));
+      box.appendChild(el('div', 'msg', msg));
+      box.appendChild(el('div', 'sub', 'Mời Quý khách liên hệ nhân viên hỗ trợ bên cạnh'));
+    }, 3500);
+    tone([240], 'square');
+  }
+
+  // ===== quét =====
+  var busy = false, lastCode = '', lastAt = 0, badRaw = '', badAt = 0;
+  var DEMO_GUESTS = [
+    { name: 'Nguyễn Văn An', title: 'Tổng Giám đốc', company: 'Công ty CP Công nghệ Sao Mai', seat: 'E5', logo: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 470 120"><rect x="6" y="14" width="92" height="92" rx="24" fill="#1463ff"/><text x="52" y="78" font-family="Arial Black,Arial,sans-serif" font-size="46" font-weight="900" fill="#fff" text-anchor="middle">SM</text><text x="116" y="74" font-family="Arial,sans-serif" font-size="44" font-weight="800" fill="#14203d">SAO MAI TECH</text></svg>') },
+    { name: 'Trần Thị Minh Thư', title: 'Giám đốc Nhân sự', company: 'Công ty TNHH Lữ hành Biển Xanh', seat: 'B12' },
+    { name: 'Lê Hoàng Phúc', title: 'Trưởng phòng Tuyển dụng', company: 'Ngân hàng TMCP An Phát', seat: 'D3' }
+  ];
+  var demoN = 0;
+  function onCode(raw) {
+    var m = String(raw || '').toUpperCase().replace(/\s+/g, '').match(/HNDN26[A-Z]\d{2}|HN26[A-Z0-9]{6}/);
+    if (!m) {
+      if (raw !== badRaw || Date.now() - badAt > 5000) { badRaw = raw; badAt = Date.now(); if (!showing) fail('Mã QR chưa đúng'); }
+      return;
+    }
+    var code = m[0];
+    if (busy || (code === lastCode && Date.now() - lastAt < 8000)) return;
+    lastCode = code; lastAt = Date.now();
+    if (DEMO) {
+      var now = new Date(), g = Object.assign({}, DEMO_GUESTS[demoN++ % DEMO_GUESTS.length]);
+      g.code = code; g.seq = 1e6 + demoN; g.repeat = false; g.time = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+      welcome(g); tellBoard(g, null);
+      return;
+    }
+    busy = true;
+    // Google mất 1,5–3 giây mới trả lời: báo khách ngay là đã nhận mã
+    tone([1320], 'sine');
+    result('wait', function (box) {
+      box.appendChild(el('div', 'spin'));
+      box.appendChild(el('div', 'wt', 'Đã nhận mã'));
+      box.appendChild(el('div', 'ws', 'Đang xác nhận… ' + code));
+    }, 20000);
+    api({ action: 'ciScan', token: token, code: code, station: TRAM }).then(function (d) {
+      $('net').classList.remove('off');
+      if (d.expired) { token = null; store.set('hndn26-kiosk-token', null); askPin(d.msg); return; }
+      if (!d.ok) { fail(d.msg); lastCode = ''; return; }
+      welcome(d.guest); stats(d.stats); tellBoard(d.guest, d.stats);
+    }).catch(function () { $('net').classList.add('off'); fail('Mất kết nối mạng, vui lòng quét lại'); lastCode = ''; })
+      .then(function () { busy = false; });
+  }
+
+  // ===== camera =====
+  // Tự mở camera (getUserMedia) và tự đọc QR: BarcodeDetector có sẵn trong Chrome (Mac, Android), jsQR cho Safari/iPad.
+  var vid = $('vid'), stream = null, camIds = [], camIdx = -1, live = false, starting = false, watchdog = 0, loopTimer = 0;
+  var detector = null, canvas = document.createElement('canvas'), cctx = canvas.getContext('2d', { willReadFrequently: true });
+  function camMsg(text) { var m = $('camMsg'); m.textContent = text || ''; m.classList.toggle('on', !!text); }
+  // Website (máy chủ) gửi Permissions-Policy camera=() thì trình duyệt cấm camera, cho phép trong Chrome cũng không được
+  function camPolicyBlocked() {
+    var pol = document.permissionsPolicy || document.featurePolicy;
+    try { return !!(pol && pol.allowsFeature && !pol.allowsFeature('camera')); } catch (e) { return false; }
+  }
+  var POLICY_MSG = 'Website đang chặn camera (máy chủ gửi "Permissions-Policy: camera=()"). Nhờ IT mở camera cho trang này, hoặc dùng máy quét QR cắm USB/Bluetooth.';
+  function camWhy(err) {
+    var n = (err && (err.name || err)) + '';
+    if (camPolicyBlocked()) return POLICY_MSG;
+    if (/NotAllowed|Permission/i.test(n)) return 'Chrome chưa được phép dùng camera: bấm biểu tượng camera trên thanh địa chỉ → Luôn cho phép → tải lại trang.';
+    if (/NotReadable|TrackStart|Could not start/i.test(n)) return 'Camera đang bị ứng dụng khác dùng (Zoom, Teams, Meet, FaceTime, tab Chrome khác…). Tắt ứng dụng đó rồi chạm vào đây.';
+    if (/NotFound|DevicesNotFound/i.test(n)) return 'Không tìm thấy camera. Kiểm tra camera rồi chạm vào đây.';
+    return 'Chưa mở được camera (' + n.slice(0, 80) + '). Chạm vào đây để thử lại.';
+  }
+  function stopCam() {
+    live = false; clearTimeout(loopTimer);
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null; vid.srcObject = null;
+  }
+  function startCam() {
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('Camera cần trang mở qua https (hoặc file trên máy).'); return; }
+    if (camPolicyBlocked()) { camMsg(POLICY_MSG); return; }
+    if (starting) return;
+    starting = true; stopCam();
+    var step = 'xin quyền camera';
+    camMsg('Đang mở camera…');
+    clearTimeout(watchdog);
+    watchdog = setTimeout(function () { if (!live) { starting = false; camMsg('Camera chưa lên hình (đang ở bước: ' + step + '). Chạm vào đây để thử lại.'); } }, 12000);
+    var want = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    var savedId = store.get('hndn26-kiosk-camid');   // camera đã chọn bằng "Đổi camera"; không còn thì getUserMedia thử lại camera mặc định
+    if (camIds[camIdx]) want.deviceId = { exact: camIds[camIdx].deviceId }; else if (savedId) want.deviceId = { exact: savedId }; else want.facingMode = 'user';
+    navigator.mediaDevices.getUserMedia({ video: want, audio: false })
+      .catch(function () { return navigator.mediaDevices.getUserMedia({ video: true, audio: false }); })
+      .then(function (s) {
+        stream = s; step = 'phát hình';
+        vid.srcObject = s;
+        return vid.play();
+      })
+      .then(function () {
+        live = true; starting = false; clearTimeout(watchdog); camMsg('');
+        navigator.mediaDevices.enumerateDevices().then(function (d) {
+          camIds = d.filter(function (x) { return x.kind === 'videoinput'; });
+          var cur = stream && stream.getVideoTracks()[0], id = cur && cur.getSettings ? cur.getSettings().deviceId : '';
+          camIdx = Math.max(0, camIds.findIndex(function (c) { return c.deviceId === id; }));
+        }).catch(function () {});
+        scanLoop();
+      })
+      .catch(function (e) { starting = false; clearTimeout(watchdog); console.warn('camera', e); stopCam(); camMsg(camWhy(e)); });
+  }
+  function scanLoop() {
+    if (!live) return;
+    var next = function () { loopTimer = setTimeout(scanLoop, detector ? 90 : 60); };
+    if (vid.readyState < 2 || busy) { next(); return; }
+    if (detector) {
+      detector.detect(vid).then(function (codes) { if (codes && codes.length) onCode(codes[0].rawValue); }).catch(function () {}).then(next);
+      return;
+    }
+    if (window.jsQR) {
+      // chỉ đọc vùng vuông giữa hình (khách đưa QR vào khung), thu về 480px: jsQR trên iPad nhanh hơn ~2 lần
+      var w = vid.videoWidth, h = vid.videoHeight, side = Math.round(Math.min(w, h) * .9), sx = (w - side) / 2, sy = (h - side) / 2, out = Math.min(480, side);
+      canvas.width = out; canvas.height = out;
+      cctx.drawImage(vid, sx, sy, side, side, 0, 0, out, out);
+      var img = cctx.getImageData(0, 0, canvas.width, canvas.height);
+      var qr = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+      if (qr && qr.data) onCode(qr.data);
+    }
+    next();
+  }
+  if ('BarcodeDetector' in window) {
+    BarcodeDetector.getSupportedFormats().then(function (f) { if (f.indexOf('qr_code') > -1) detector = new BarcodeDetector({ formats: ['qr_code'] }); }).catch(function () {});
+  }
+  $('camMsg').addEventListener('click', function () { if (!live) startCam(); });
+  function switchCam() {
+    if (camIds.length < 2) { alert('Máy chỉ có 1 camera.'); return; }
+    camIdx = (camIdx + 1) % camIds.length; store.set('hndn26-kiosk-camid', camIds[camIdx].deviceId);
+    startCam();
+  }
+
+  // Máy quét USB / Bluetooth (gõ mã rồi Enter) cũng dùng được
+  var buf = '', bufAt = 0;
+  addEventListener('keydown', function (e) {
+    if (!$('gate').hidden || !$('staff').hidden) return;
+    if (e.key === 'Enter') { if (buf.trim()) onCode(buf.trim()); buf = ''; return; }
+    if (e.key.length === 1) { if (Date.now() - bufAt > 600) buf = ''; buf += e.key; bufAt = Date.now(); }
+  });
+
+  // ===== đăng nhập =====
+  function askPin(msg) {
+    var f = $('apiUrl');
+    if (!/^https:\/\/script\.google\.com\//.test(API)) { f.hidden = false; f.value = API; }
+    $('gate').hidden = false; $('gateErr').textContent = msg || '';
+    setTimeout(function () { $('pin').focus(); }, 50);
+  }
+  $('gateForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = $('apiUrl');
+    if (!f.hidden) { API = f.value.trim(); store.set('hndn26-api', API); }
+    if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(API)) { $('gateErr').textContent = 'Link Apps Script chưa đúng (phải kết thúc bằng /exec).'; return; }
+    $('gateErr').textContent = 'Đang kiểm tra…';
+    api({ action: 'ciLogin', pin: $('pin').value }).then(function (d) {
+      if (!d.ok) { $('gateErr').textContent = d.msg; return; }
+      token = d.token; store.set('hndn26-kiosk-token', token); stats(d.stats);
+      $('gate').hidden = true; $('pin').value = '';
+      if (!live) startCam();
+    }).catch(function () { $('gateErr').textContent = 'Không kết nối được. Kiểm tra mạng và link Apps Script.'; });
+  });
+
+  // ===== menu nhân viên: chạm logo 3 lần =====
+  var taps = 0, tapAt = 0;
+  $('logo').addEventListener('click', function () {
+    taps = Date.now() - tapAt < 700 ? taps + 1 : 1; tapAt = Date.now();
+    if (taps >= 3) { taps = 0; $('staff').hidden = false; }
+  });
+  $('mClose').addEventListener('click', function () { $('staff').hidden = true; });
+  $('mFull').addEventListener('click', function () {
+    var d = document.documentElement, req = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (req) try { req.call(d); } catch (e) {}
+    $('staff').hidden = true;
+  });
+  $('mCam').addEventListener('click', function () { $('staff').hidden = true; switchCam(); });
+  $('mBoard').addEventListener('click', function () { window.open(BOARD_URL + (BOARD_URL.indexOf('?') < 0 ? '?' : '&') + [DEMO ? 'demo=1' : '', TRAM ? 'tram=' + TRAM : ''].filter(Boolean).join('&'), 'hndn26-board', 'popup,width=1280,height=760'); $('staff').hidden = true; });
+  $('mOut').addEventListener('click', function () { token = null; store.set('hndn26-kiosk-token', null); $('staff').hidden = true; askPin(); });
+
+  // ===== khởi động =====
+  if (DEMO) { $('footTxt').textContent = 'Chế độ demo: đưa mã QR bất kỳ có dạng HN26…, không ghi vào Google Sheet'; startCam(); }
+  else {
+    startCam();
+    api({ action: 'ciPoll', token: token, since: 1e9 }).then(function (d) {
+      if (d.expired) { token = null; store.set('hndn26-kiosk-token', null); askPin(d.msg); } else stats(d.stats);
+    }).catch(function () { $('net').classList.add('off'); });
+  }
+  window.HNDN_KIOSK = { scan: onCode };
+})();
+</script>
+</body>
+</html>

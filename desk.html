@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bàn Check-in HNDN 2026</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@700;800;900&display=swap">
+<style>
+/* Trang cho nhân viên bàn check-in: quét mã (máy quét hoặc camera), tìm khách quên mã, xem vị trí ngồi.
+   Mỗi lượt quét tự hiện lời chào trên Welcome board. */
+:root { --navy: #071a52; --blue: #1463ff; --orange: #ff7a12; --green: #12a150; --red: #e5354f; --bg: #f2f5fc; --card: #fff;
+  --ink: #16203a; --muted: #5f6b85; --line: #dfe5f2; --display: "Inter Tight", "Inter", system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 15px/1.5 "Inter", system-ui, sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+header { background: var(--navy); color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+header h1 { font: 800 18px var(--display); }
+header .sub { color: #9fb3e0; font-size: 13px; }
+.stat { margin-left: auto; background: rgba(255, 255, 255, .1); border-radius: 99px; padding: 6px 14px; font-weight: 600; }
+.stat b { font: 800 18px var(--display); color: #ffb26b; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+.card h2 { font: 800 15px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 12px; }
+.scan input, .search input { width: 100%; padding: 16px; font: 700 22px var(--display); letter-spacing: .12em; text-transform: uppercase;
+  border: 2px solid var(--line); border-radius: 12px; outline: none; }
+.scan input:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(20, 99, 255, .15); }
+.search input { font: 500 16px "Inter", sans-serif; letter-spacing: 0; text-transform: none; padding: 12px 14px; }
+.row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.btn { border: 0; border-radius: 10px; padding: 11px 16px; font: 700 14px "Inter", sans-serif; cursor: pointer; background: var(--blue); color: #fff; }
+.btn.ghost { background: #eaf0ff; color: var(--blue); }
+.btn:disabled { opacity: .5; cursor: default; }
+.hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+#reader { margin-top: 12px; border-radius: 12px; overflow: hidden; }
+.result { margin-top: 16px; border-radius: 14px; padding: 18px; display: none; }
+.result.ok { display: block; background: #e9f8ef; border: 2px solid var(--green); }
+.result.again { display: block; background: #fff6e8; border: 2px solid var(--orange); }
+.result.bad { display: block; background: #fdecef; border: 2px solid var(--red); color: var(--red); font-weight: 700; }
+.result .st { font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.result.ok .st { color: var(--green); } .result.again .st { color: #c45f00; }
+.result .nm { font: 800 26px var(--display); margin-top: 4px; }
+.result .co { color: var(--muted); }
+.seat { display: inline-block; margin-top: 12px; background: var(--navy); color: #fff; border-radius: 12px; padding: 10px 16px; }
+.seat small { display: block; font-size: 11px; letter-spacing: .2em; color: #9fc0ff; font-weight: 700; }
+.seat b { font: 900 28px var(--display); }
+.list { list-style: none; }
+.list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.list li:first-child { border-top: 0; }
+.list .who { flex: 1; min-width: 0; }
+.list .who b { display: block; }
+.list .who span { font-size: 13px; color: var(--muted); }
+.tag { font-size: 12px; font-weight: 700; border-radius: 99px; padding: 3px 10px; background: #e9f8ef; color: var(--green); white-space: nowrap; }
+.tag.no { background: #eef1f7; color: var(--muted); }
+.gate { position: fixed; inset: 0; background: rgba(7, 26, 82, .92); display: grid; place-items: center; z-index: 9; }
+.gate[hidden] { display: none; }
+.gate form { background: #fff; border-radius: 18px; padding: 28px; width: min(400px, 92vw); text-align: center; }
+.gate h2 { font: 800 22px var(--display); margin-bottom: 6px; }
+.gate input { width: 100%; margin: 16px 0 10px; padding: 14px; font: 800 20px var(--display); letter-spacing: .2em; text-align: center; text-transform: uppercase;
+  border: 2px solid var(--line); border-radius: 12px; }
+.gate .err { color: var(--red); min-height: 22px; font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Bàn Check-in · HNDN 2026</h1><div class="sub">Quét mã QR trong thư mời của khách</div></div>
+  <div class="stat">Đã đón <b id="cnt">0</b> / <span id="tot">0</span></div>
+</header>
+
+<main>
+  <section>
+    <div class="card scan">
+      <h2>Quét mã</h2>
+      <form id="scanForm"><input id="code" autocomplete="off" spellcheck="false" placeholder="HNDN26A01"></form>
+      <div class="row">
+        <button class="btn ghost" type="button" id="camBtn">📷 Quét bằng camera</button>
+        <button class="btn ghost" type="button" id="boardBtn">🖥 Mở Welcome board</button>
+      </div>
+      <p class="hint">Dùng máy quét mã cầm tay: chỉ cần trỏ vào QR, máy tự gõ mã và Enter. Không có máy quét thì bấm "Quét bằng camera" hoặc gõ mã in dưới QR.</p>
+      <div id="reader"></div>
+      <div class="result" id="result"></div>
+    </div>
+  </section>
+  <section>
+    <div class="card search">
+      <h2>Khách quên mã</h2>
+      <input id="q" placeholder="Tìm theo tên, doanh nghiệp, email hoặc số điện thoại">
+      <ul class="list" id="found" style="margin-top:10px"></ul>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h2>Vừa check-in</h2>
+      <ul class="list" id="recent"><li><span class="hint">Chưa có lượt nào.</span></li></ul>
+    </div>
+  </section>
+</main>
+
+<div class="gate" id="gate" hidden>
+  <form id="gateForm">
+    <h2>Bàn Check-in</h2>
+    <p class="hint">Nhập mã PIN Ban Tổ chức cung cấp.</p>
+    <input id="apiUrl" autocomplete="off" spellcheck="false" placeholder="Dán link /exec của Apps Script" style="letter-spacing:0;text-transform:none;font-size:13px" hidden>
+    <input id="pin" autocomplete="off" spellcheck="false" placeholder="MÃ PIN">
+    <button class="btn" style="width:100%" type="submit">Vào</button>
+    <div class="err" id="gateErr"></div>
+  </form>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  // Link Ứng dụng web (/exec) của project Apps Script check-in. Để nguyên thì trang hỏi link ở màn hình đăng nhập.
+  var API = 'https://script.google.com/macros/s/AKfycbx4zygakjnUJxnyfKvKFT7HS_Wkb7v5UzM2EuxKwbguG7Kklw8pJSiOm8L3lPihBVWGEg/exec';
+  var savedApi = function () { try { return localStorage.getItem('hndn26-api') || ''; } catch (e) { return ''; } };
+  if (!/^https:\/\/script\.google\.com\//.test(API)) API = new URLSearchParams(location.search).get('api') || savedApi();
+
+  var $ = function (id) { return document.getElementById(id); };
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  var token = store.get('hndn26-desk-token'), busy = false, recent = [], bc = null;
+  try { bc = new BroadcastChannel('hndn26-checkin'); } catch (e) {}
+
+  function api(body) { return fetch(API, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  function stats(s) { if (s) { $('cnt').textContent = s.checked; $('tot').textContent = s.total; } }
+  function showApi() { var f = document.getElementById('apiUrl'); if (!/^https:\/\/script\.google\.com\//.test(API)) { f.hidden = false; f.value = API; } }
+  function askPin(msg) { showApi(); $('gate').hidden = false; $('gateErr').textContent = msg || ''; setTimeout(function () { $('pin').focus(); }, 50); }
+  function expired(d) { if (d && d.expired) { token = null; store.set('hndn26-desk-token', null); askPin(d.msg); return true; } return false; }
+
+  $('gateForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    $('gateErr').textContent = 'Đang kiểm tra…';
+    (function () {
+      var f = document.getElementById('apiUrl');
+      if (!f.hidden) { API = f.value.trim(); try { localStorage.setItem('hndn26-api', API); } catch (e) {} }
+    })();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(API)) { document.getElementById('gateErr').textContent = 'Link Apps Script chưa đúng (phải kết thúc bằng /exec).'; return; }
+    api({ action: 'ciLogin', pin: $('pin').value }).then(function (d) {
+      if (!d.ok) { $('gateErr').textContent = d.msg; return; }
+      token = d.token; store.set('hndn26-desk-token', token); stats(d.stats);
+      $('gate').hidden = true; $('code').focus();
+    }).catch(function () { $('gateErr').textContent = 'Không kết nối được. Kiểm tra mạng và link Apps Script.'; });
+  });
+
+  var actx = null;
+  function beep(ok) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      o.frequency.value = ok ? 1040 : 220; o.type = ok ? 'sine' : 'square';
+      g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + (ok ? .18 : .4));
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + .45);
+    } catch (e) {}
+  }
+  function show(d) {
+    var r = $('result');
+    r.className = 'result';
+    r.textContent = '';
+    if (!d.ok) { r.classList.add('bad'); r.textContent = d.msg; beep(false); return; }
+    var g = d.guest;
+    r.classList.add(g.repeat ? 'again' : 'ok');
+    r.innerHTML = '<div class="st"></div><div class="nm"></div><div class="co"></div><div class="seat"><small>VỊ TRÍ NGỒI</small><b></b></div>';
+    r.querySelector('.st').textContent = g.repeat ? '⚠ Đã check-in lúc ' + g.time : '✓ Check-in thành công · ' + g.time;
+    r.querySelector('.nm').textContent = g.name;
+    r.querySelector('.co').textContent = [g.title, g.company].filter(Boolean).join(' · ');
+    r.querySelector('.seat b').textContent = g.seat || 'Chưa xếp chỗ';
+    if (g.note) { var n = document.createElement('p'); n.className = 'hint'; n.textContent = 'Ghi chú: ' + g.note; r.appendChild(n); }
+    beep(true);
+    if (!g.repeat) { recent.unshift(g); recent = recent.slice(0, 10); drawRecent(); }
+  }
+  function drawRecent() {
+    var ul = $('recent'); ul.textContent = '';
+    recent.forEach(function (g) {
+      var li = document.createElement('li');
+      li.innerHTML = '<div class="who"><b></b><span></span></div><span class="tag"></span>';
+      li.querySelector('b').textContent = g.name; li.querySelector('.who span').textContent = g.company + (g.seat ? ' · ' + g.seat : '');
+      li.querySelector('.tag').textContent = g.time;
+      ul.appendChild(li);
+    });
+  }
+  function checkin(code) {
+    code = String(code || '').trim();
+    if (!code || busy) return;
+    if (!token) { askPin(); return; }
+    busy = true;
+    $('result').className = 'result';
+    api({ action: 'ciScan', token: token, code: code }).then(function (d) {
+      if (expired(d)) return;
+      show(d); stats(d.stats);
+      if (d.ok && bc) bc.postMessage({ guest: d.guest, stats: d.stats });
+    }).catch(function () { show({ ok: false, msg: 'Mất kết nối mạng. Quét lại giúp.' }); })
+      .then(function () { busy = false; $('code').value = ''; $('code').focus(); });
+  }
+  $('scanForm').addEventListener('submit', function (e) { e.preventDefault(); checkin($('code').value); });
+  // Máy quét gõ rất nhanh: nếu ô mã mất focus thì vẫn bắt được
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if ($('gate').hidden && t !== $('code') && t !== $('q') && e.key.length === 1 && !e.ctrlKey && !e.metaKey) $('code').focus();
+  });
+
+  // Camera
+  var cam = null, lastCode = '', lastAt = 0;
+  $('camBtn').addEventListener('click', function () {
+    if (!window.Html5Qrcode) { alert('Không tải được thư viện camera. Kiểm tra kết nối mạng.'); return; }
+    if (cam) { cam.stop().then(function () { cam.clear(); cam = null; $('camBtn').textContent = '📷 Quét bằng camera'; }); return; }
+    cam = new Html5Qrcode('reader');
+    cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: 240 }, function (text) {
+      if (text === lastCode && Date.now() - lastAt < 4000) return;   // tránh quét trùng một mã liên tục
+      lastCode = text; lastAt = Date.now(); checkin(text);
+    }).then(function () { $('camBtn').textContent = '■ Tắt camera'; })
+      .catch(function (err) { cam = null; alert('Không mở được camera: ' + err + '\nTrang cần mở qua https (hoặc localhost) và được phép dùng camera.'); });
+  });
+
+  // Tìm khách quên mã
+  var qTimer = 0;
+  $('q').addEventListener('input', function () {
+    clearTimeout(qTimer);
+    var q = this.value.trim();
+    if (q.length < 2) { $('found').textContent = ''; return; }
+    qTimer = setTimeout(function () {
+      api({ action: 'ciSearch', token: token, q: q }).then(function (d) {
+        if (expired(d)) return;
+        var ul = $('found'); ul.textContent = '';
+        if (!d.items || !d.items.length) { ul.innerHTML = '<li><span class="hint">Không tìm thấy.</span></li>'; return; }
+        d.items.forEach(function (g) {
+          var li = document.createElement('li');
+          li.innerHTML = '<div class="who"><b></b><span></span></div>';
+          li.querySelector('b').textContent = g.name; li.querySelector('span').textContent = g.company + ' · ' + (g.seat || 'chưa xếp chỗ');
+          if (g.checked) { var t = document.createElement('span'); t.className = 'tag'; t.textContent = 'Đã check-in'; li.appendChild(t); }
+          else {
+            var b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Check-in';
+            b.addEventListener('click', function () { checkin(g.code); b.disabled = true; });
+            li.appendChild(b);
+          }
+          ul.appendChild(li);
+        });
+      });
+    }, 350);
+  });
+
+  $('boardBtn').addEventListener('click', function () { window.open(/googleusercontent|script\.google/.test(location.host) ? API + '?page=board' : 'welcome-board.html', 'hndn26-board'); });
+
+  if (!token) askPin();
+  else api({ action: 'ciPoll', token: token, since: 1e9 }).then(function (d) { if (!expired(d)) { stats(d.stats); $('code').focus(); } });
+})();
+</script>
+</body>
+</html>
