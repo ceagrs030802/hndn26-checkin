@@ -44,7 +44,7 @@ body.pointer { cursor: default; }
 
 /* ---------- khung ---------- */
 .top { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 2vw; padding: calc(2.2 * var(--u)) 3vw; }
-.logo { background: #fff; border-radius: calc(1 * var(--u)); padding: calc(.8 * var(--u)) 1.2vw; display: flex; box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, .3); }
+.logo { display: flex; filter: drop-shadow(0 calc(.4 * var(--u)) calc(1.2 * var(--u)) rgba(0, 0, 0, .45)); }
 .logo img { height: calc(8 * var(--u)); width: auto; display: block; }
 .brand { font-family: var(--display); font-weight: 800; font-size: calc(2.2 * var(--u)); letter-spacing: .35em; text-transform: uppercase; color: var(--muted); }
 .brand b { color: var(--ink); }
@@ -385,13 +385,37 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
   body.has-scan .counter { font-size: calc(24 * var(--u)); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } }
+
+/* ===== màu theo nhóm: Doanh nghiệp = xanh, Thầy cô & Sinh viên = cam ===== */
+.welcome.g-dn .w-badge { background: linear-gradient(135deg, #0b4fe0, #1463ff 55%, #3fa9ff); box-shadow: 0 0 calc(7 * var(--u)) rgba(20, 99, 255, .7); }
+.welcome.g-dn.on .w-badge { animation-name: glowB; }
+.welcome.g-dn .w-company { background-image: linear-gradient(90deg, #ffffff, #bcd6ff 60%, #5ce1e6); }
+.welcome.g-dn .w-name { text-shadow: 0 0 calc(4 * var(--u)) rgba(60, 140, 255, .7); }
+.welcome.g-dn.on .ring.r2 { border-color: var(--cyan); }
+.welcome.g-dn .w-logo.mono { background: linear-gradient(135deg, #0b4fe0, #1463ff 55%, #3fa9ff); }
+.welcome.g-dn .w-side .ln em { color: #bfe9ff; border-color: rgba(92, 225, 230, .55); background: rgba(20, 99, 255, .18); }
+.welcome.g-hf .w-badge { background: linear-gradient(135deg, #e85d00, #ff7a12 55%, #ffad4d); box-shadow: 0 0 calc(7 * var(--u)) rgba(255, 122, 18, .7); }
+.welcome.g-hf .w-company { background-image: linear-gradient(90deg, #ffffff, #ffd9b3 55%, #ff9a3d); }
+.welcome.g-hf .w-name { text-shadow: 0 0 calc(4 * var(--u)) rgba(255, 130, 40, .6); }
+.welcome.g-hf.on .ring { border-color: #ff9a3d; }
+.welcome.g-hf.on .ring.r3 { border-color: #fff; }
+.welcome.g-hf .w-hello::before { background: linear-gradient(90deg, transparent, #ff9a3d); box-shadow: 0 0 10px #ff9a3d; }
+.welcome.g-hf .w-hello::after { background: linear-gradient(270deg, transparent, #ff9a3d); box-shadow: 0 0 10px #ff9a3d; }
+.welcome.g-hf .w-core { background: radial-gradient(circle, rgba(255, 255, 255, .55), rgba(255, 160, 70, .4) 22%, rgba(255, 122, 18, .14) 45%, transparent 68%); }
+.welcome.g-hf .w-seat { background: rgba(60, 26, 8, .55); border-color: rgba(255, 170, 100, .35); }
+.welcome.g-hf .w-logo { box-shadow: 0 0 0 calc(.5 * var(--u)) rgba(255, 255, 255, .18), 0 0 calc(9 * var(--u)) rgba(255, 140, 40, .75); }
+.welcome.g-hf .w-logo.mono { background: linear-gradient(135deg, #e85d00, #ff7a12 55%, #ffad4d); }
+@keyframes glowB { 50% { box-shadow: 0 0 calc(12 * var(--u)) rgba(92, 225, 230, .8); } }
+.welcome .w-logo.bare, .welcome.g-hf .w-logo.bare, .welcome.g-dn .w-logo.bare { background: none; box-shadow: none; border: 0; overflow: visible; padding: 0; border-radius: 0; height: calc(18 * var(--u)); }
+.w-logo.bare img { max-width: calc(52 * var(--u)); filter: drop-shadow(0 0 calc(3 * var(--u)) rgba(255, 140, 40, .55)); }
+.w-logo.bare::after { display: none; }
 </style>
 </head>
 <body>
 <div class="bg"><div class="bg-img"></div><div class="bg-shade"></div><div class="floor"></div><canvas id="fx"></canvas><div class="scan-line"></div></div>
 
 <header class="top">
-  <div class="logo"><img src="https://careerhub.huflit.edu.vn/wp-content/publicmedia/2026/08/Logo-song-ngu-dung-scaled.png" alt="HUFLIT"></div>
+  <div class="logo"><img src="logo-huflit-trang.png" alt="HUFLIT"></div>
   <div class="brand"><b>HNDN</b> 2026 · Welcome</div>
   <div class="top-right">
     <div class="chip"><span class="dot" id="net"></span>Đã đón <span class="big" id="cnt">0</span> / <span id="tot">0</span> khách</div>
@@ -465,7 +489,7 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
     <div class="w-seat" id="wSeat">
       <div class="w-badge"><small>Ghế của Quý khách</small><b id="wSeatNo"></b></div>
       <div class="w-side" id="wSide">
-        <div class="ln"><b id="wSeatLine"></b><span id="wSeatZone"></span><em>★ Bàn số 1 gần sân khấu</em></div>
+        <div class="ln"><b id="wSeatLine"></b><span id="wSeatZone"></span><em>★ Ghế số 1 ở sát sân khấu</em></div>
         <div class="w-map" id="wMap"></div>
       </div>
     </div>
@@ -592,13 +616,12 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
       if (a[1].indexOf('Kết nối') === 0) e = mins('09:15');
       cards[i].className = 'glass ag' + (today === EVENT_DAY ? (cur >= e ? ' done' : cur >= s ? ' now' : '') : '');
     });
-    if (today < EVENT_DAY) {
-      var days = Math.round((new Date(EVENT_DAY + 'T00:00:00') - new Date(today + 'T00:00:00')) / 864e5);
-      next.innerHTML = '<small>Hội nghị bắt đầu sau</small><b>' + days + ' ngày</b><span>08:00 · Thứ Năm 03.12.2026</span>';
+    if (today < EVENT_DAY || (today === EVENT_DAY && cur < mins(AGENDA[0][0]))) {
+      next.innerHTML = '<small>Chào mừng Quý khách</small><b>Hội nghị bắt đầu lúc 08:00</b><span>Thứ Năm · 03.12.2026</span>';
     } else if (today === EVENT_DAY && cur < mins(END)) {
       var up = AGENDA.filter(function (a) { return mins(a[0]) > cur; })[0];
       next.innerHTML = up ? '<small>Tiếp theo</small><b></b><span></span>' : '<small>Đang diễn ra</small><b>Bế mạc</b><span>Song Saigon 1</span>';
-      if (up) { next.querySelector('b').textContent = up[1]; next.querySelector('span').textContent = up[0] + ' · ' + up[2] + ' · còn ' + (mins(up[0]) - cur) + ' phút'; }
+      if (up) { next.querySelector('b').textContent = up[1]; next.querySelector('span').textContent = up[0] + ' · ' + up[2]; }
     } else {
       next.innerHTML = '<small>Cảm ơn Quý khách</small><b>Hẹn gặp lại</b><span>careerhub.huflit.edu.vn</span>';
     }
@@ -662,6 +685,14 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
   // ===== chỗ ngồi: số ghế đánh theo dãy (E1 … E18, ghế 1 gần sân khấu). Sửa số ghế mỗi dãy cho khớp sơ đồ thật =====
   var SEAT_ROWS = { A: 21, B: 21, C: 21, D: 21, E: 21, F: 21, G: 21, H: 21 };   // mỗi dãy 7 bàn: khối trái A–D (67 DN + 14 SV), khối phải E–H (60 Thầy cô + 22 SV), theo so-do-cho-ngoi.html
   var DN_ROWS = 'ABCD';          // dãy của Doanh nghiệp (bên trái); các dãy còn lại là Thầy cô & Sinh viên (bên phải)
+  // Nhóm theo ghế (từ sơ đồ chỗ ngồi): d = Doanh nghiệp (xanh), h = Thầy cô & Sinh viên (cam)
+  var SEAT_GROUP = {A:"dddddddddddhhhhhhhhhhhh",B:"ddddddddddddddddddddd",C:"ddddddddddddddddddddd",D:"ddddddddddddddddddddd",E:"hhhhhhhhhhhhhhhhhhhhh",F:"hhhhhhhhhhhhhhhhhhhhh",G:"hhhhhhhhhhhhhhhhhhhhh",H:"hhhhhhhhhhhhhhhhhhhhh"};
+  function isDN(ev, st) {
+    var g = st && SEAT_GROUP[st.row] ? SEAT_GROUP[st.row].charAt(st.no - 1) : '';
+    if (g === 'd') return true;
+    if (g === 'h') return false;
+    return !/huflit|^khoa |ban giam hieu|truong dai hoc ngoai ngu|sinh vien|giang vien/.test(fold((ev.company || '') + ' ' + (ev.title || '')));
+  }
   function parseSeat(s) {
     var t = String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/Đ/g, 'D');
     var re = /\b([A-Z])\s*[-.·:]?\s*(?:GHE\s*(?:SO\s*)?)?(\d{1,2})\b/g, m;
@@ -689,6 +720,9 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
     return '<svg viewBox="-.8 -.2 ' + (W + 1.6) + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">' + out.join('') + '</svg>';
   }
   // Logo: link ảnh (careerhub Media, website DN) hoặc link Google Drive đã chia sẻ "Bất kỳ ai có đường liên kết"
+  // Logo doanh nghiệp theo tên đơn vị (thư mục logo/); cột L trong Sheet có link thì ưu tiên link đó
+  var LOGO_MAP = [['acceled', 'acceled'], ['siba food', 'siba-food'], ['trans world', 'trans-world'], ['jack technology', 'jack-technology'], ['cong chung so 4', 'phong-cong-chung-so-4'], ['newland', 'newland-vj'], ['dat moi viet nhat', 'newland-vj'], ['radiant', 'radiant'], ['gc influencer', 'gc-influencer'], ['vietnam travel group', 'vietnam-travel-group'], ['huy phuc', 'huy-phuc-logistics'], ['sanan', 'sanan'], ['weset', 'weset-english'], ['harry academy', 'harry-academy'], ['chan troi moi', 'chan-troi-moi'], ['fintech ai', 'fintech-ai'], ['doi tac nhan su', 'doi-tac-nhan-su-vn'], ['minh ky', 'minh-ky-lawfirm'], ['legacy ink', 'legacy-ink-books'], ['bellsystem', 'bellsystem24'], ['pvcombank', 'pvcombank'], ['ndahome', 'ndahome'], ['marina', 'marina-lanscape'], ['quoc te viet nam', 'vib'], ['vib', 'vib'], ['sota', 'sota-group'], ['ben line', 'ben-line-vn'], ['asean line', 'asean-line-international'], ['fpt', 'fpt-software'], ['dieu phuc', 'cellphones'], ['cellphones', 'cellphones'], ['vnpt', 'vnpt'], ['tsttourist', 'tsttourist'], ['imperial', 'imperial-dalat'], ['indigo', 'hotel-indigo-saigon'], ['des arts', 'hotel-des-arts'], ['mat troi phu quoc', 'cty-tnhh-mat-troi-phu-quoc'], ['dxc', 'dxc-tech-vn'], ['thanh nien', 'bao-thanh-nien'], ['fujinet', 'fujinet-systems'], ['dol english', 'dol-dinh-luc'], ['benh vien quoc te my', 'aih-x-rmg'], ['misa', 'misa'], ['transcosmos technology', 'transcosmos-tech-vn'], ['acca', 'acca'], ['golden gate', 'golden-gate'], ['autograph', 'vinpearl-landmark-81'], ['vinpearl', 'vinpearl-landmark-81'], ['thien ly', 'thien-ly'], ['jaxtina', 'jaxtina-english'], ['transcosmos', 'transcosmos-vn']];
+  function logoByName(company) { var f = fold(company || ''); for (var i = 0; i < LOGO_MAP.length; i++) if (f.indexOf(LOGO_MAP[i][0]) > -1) return 'logo/' + LOGO_MAP[i][1] + '.png'; return ''; }
   function logoSrc(u) {
     u = String(u || '').trim();
     var m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
@@ -722,7 +756,8 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
     w.classList.remove('on'); void w.offsetWidth;
     $('wHello').textContent = ev.repeat ? 'Chào mừng Quý khách quay lại' : 'Chào mừng Quý khách';
     // logo doanh nghiệp: không có logo thì hiện chữ viết tắt; khách không có doanh nghiệp thì ẩn
-    var lg = $('wLogo'), src = logoSrc(ev.logo);
+    var st = parseSeat(ev.seat), dn = isDN(ev, st); w.classList.toggle('g-dn', dn); w.classList.toggle('g-hf', !dn);
+    var lg = $('wLogo'), src = logoSrc(ev.logo) || (dn ? logoByName(ev.company) : 'logo-huflit-trang.png');
     lg.textContent = '';
     if (src) {
       lg.className = 'w-logo';
@@ -731,6 +766,7 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
       im.src = src; lg.appendChild(im);
     } else if (ev.company) mono(lg, ev.company);
     else lg.className = 'w-logo none';
+    if (src === 'logo-huflit-trang.png') lg.className = 'w-logo bare';
     var nm = $('wName'); nm.textContent = '';
     ev.name.split(/\s+/).forEach(function (word, i) {
       var s = document.createElement('span'); s.className = 'w'; s.textContent = word; s.style.animationDelay = (.6 + i * .12) + 's'; nm.appendChild(s);
@@ -738,13 +774,12 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
     nm.style.fontSize = ev.name.length > 22 ? 'calc(8.5 * var(--u))' : '';
     $('wTitle').textContent = ev.title || '';
     $('wCompany').textContent = ev.company || '';
-    var st = parseSeat(ev.seat);
     $('wSeatNo').textContent = st ? st.code : (ev.seat || 'Mời Quý khách liên hệ bàn check-in');
     $('wSeatNo').style.fontSize = st || String(ev.seat || '').length <= 5 ? '' : 'calc(3.6 * var(--u))';
     $('wSide').hidden = !st;
     if (st) {
       $('wSeatLine').textContent = 'Dãy ' + st.row + ' · Ghế số ' + st.no;
-      $('wSeatZone').textContent = DN_ROWS.indexOf(st.row) > -1 ? 'Khu Doanh nghiệp · bên trái' : 'Khu Thầy cô & Sinh viên · bên phải';
+      $('wSeatZone').textContent = (dn ? 'Khu Doanh nghiệp' : 'Khu Thầy cô & Sinh viên') + ' · ' + (DN_ROWS.indexOf(st.row) > -1 ? 'bên trái' : 'bên phải');
       $('wMap').innerHTML = mapSvg(st);
     }
     $('wFoot').innerHTML = '';
