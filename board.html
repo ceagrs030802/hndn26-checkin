@@ -523,7 +523,7 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
   'use strict';
   // ===== CẤU HÌNH =====
   // Link Ứng dụng web (/exec) của project Apps Script check-in. Để nguyên thì trang hỏi link ở màn hình đăng nhập.
-  var API = 'https://script.google.com/macros/s/AKfycbx4zygakjnUJxnyfKvKFT7HS_Wkb7v5UzM2EuxKwbguG7Kklw8pJSiOm8L3lPihBVWGEg/exec';
+  var API = 'https://script.google.com/macros/s/AKfycbyo6-4WlQFgJpPsNz8LZqUzCZudvrd5WaXIAdK89WtvUvdc8EBVL9YiZA7MZ0mOtbfK1w/exec';
   var savedApi = function () { try { return localStorage.getItem('hndn26-api') || ''; } catch (e) { return ''; } };
   if (!/^https:\/\/script\.google\.com\//.test(API)) API = new URLSearchParams(location.search).get('api') || savedApi();
 
@@ -549,7 +549,7 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
     { name: 'Website 05', url: 'huflit.edu.vn', desc: 'Mô tả ngắn về website' }
   ] };
   var SHOW_MS = 10000;     // thời gian hiện lời chào mỗi khách
-  var POLL_MS = 1000;      // hỏi Google Sheet có lượt check-in mới
+  var POLL_MS = 500;       // hỏi Google Sheet có lượt check-in mới
 
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
@@ -683,10 +683,10 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
     if (!showing) next();
   }
   // ===== chỗ ngồi: số ghế đánh theo dãy (E1 … E18, ghế 1 gần sân khấu). Sửa số ghế mỗi dãy cho khớp sơ đồ thật =====
-  var SEAT_ROWS = { A: 21, B: 21, C: 21, D: 21, E: 21, F: 21, G: 21, H: 21 };   // mỗi dãy 7 bàn: khối trái A–D (67 DN + 14 SV), khối phải E–H (60 Thầy cô + 22 SV), theo so-do-cho-ngoi.html
+  var SEAT_ROWS = { A: 24, B: 21, C: 21, D: 21, E: 21, F: 21, G: 21, H: 21 };   // mỗi dãy 7 bàn: khối trái A–D (67 DN + 14 SV), khối phải E–H (60 Thầy cô + 22 SV), theo so-do-cho-ngoi.html
   var DN_ROWS = 'ABCD';          // dãy của Doanh nghiệp (bên trái); các dãy còn lại là Thầy cô & Sinh viên (bên phải)
   // Nhóm theo ghế (từ sơ đồ chỗ ngồi): d = Doanh nghiệp (xanh), h = Thầy cô & Sinh viên (cam)
-  var SEAT_GROUP = {A:"dddddddddddhhhhhhhhhhhh",B:"ddddddddddddddddddddd",C:"ddddddddddddddddddddd",D:"ddddddddddddddddddddd",E:"hhhhhhhhhhhhhhhhhhhhh",F:"hhhhhhhhhhhhhhhhhhhhh",G:"hhhhhhhhhhhhhhhhhhhhh",H:"hhhhhhhhhhhhhhhhhhhhh"};
+  var SEAT_GROUP = {A:"dddddddddddhhhhhhhhhhhhd",B:"ddddddddddddddddddddd",C:"ddddddddddddddddddddd",D:"ddddddddddddddddddddd",E:"hhhhhhhhhhhhhhhhhhhhh",F:"hhhhhhhhhhhhhhhhhhhhh",G:"hhhhhhhhhhhhhhhhhhhhh",H:"hhhhhhhhhhhhhhhhhhhhh"};
   function isDN(ev, st) {
     var g = st && SEAT_GROUP[st.row] ? SEAT_GROUP[st.row].charAt(st.no - 1) : '';
     if (g === 'd') return true;
@@ -823,7 +823,7 @@ body.has-scan .dots { bottom: calc(31 * var(--u)); }
   var polling = 0;
   // Google trả lời chậm (1,5–3 giây): cho 2 lượt hỏi chạy gối nhau để tivi chào khách sớm hơn
   function poll() {
-    if (polling >= 2 || params.get('demo')) return;
+    if (polling >= 3 || params.get('demo')) return;
     polling++;
     var since = seq;
     api({ action: 'ciPoll', token: token, since: since }).then(function (d) {

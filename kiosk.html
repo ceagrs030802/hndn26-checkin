@@ -274,7 +274,7 @@ body.showing .wrap { opacity: .12; filter: blur(6px); }
   'use strict';
   // ===== CẤU HÌNH =====
   // Link Ứng dụng web (/exec) của project Apps Script check-in (giống welcome-board.html)
-  var API = 'https://script.google.com/macros/s/AKfycbx4zygakjnUJxnyfKvKFT7HS_Wkb7v5UzM2EuxKwbguG7Kklw8pJSiOm8L3lPihBVWGEg/exec';
+  var API = 'https://script.google.com/macros/s/AKfycbyo6-4WlQFgJpPsNz8LZqUzCZudvrd5WaXIAdK89WtvUvdc8EBVL9YiZA7MZ0mOtbfK1w/exec';
   // Welcome board mở từ menu nhân viên (cùng thư mục, hoặc link trang trên careerhub). Board mặc định không dùng camera
   var BOARD_URL = 'welcome-board.html';
   var SHOW_MS = 5000;   // thời gian hiện kết quả cho mỗi khách
@@ -342,7 +342,7 @@ body.showing .wrap { opacity: .12; filter: blur(6px); }
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   // ===== chỗ ngồi: số ghế đánh theo dãy (E1 … E18, ghế 1 gần sân khấu). Sửa số ghế mỗi dãy cho khớp sơ đồ thật =====
-  var SEAT_ROWS = { A: 21, B: 21, C: 21, D: 21, E: 21, F: 21, G: 21, H: 21 };   // mỗi dãy 7 bàn: khối trái A–D (67 DN + 14 SV), khối phải E–H (60 Thầy cô + 22 SV), theo so-do-cho-ngoi.html
+  var SEAT_ROWS = { A: 24, B: 21, C: 21, D: 21, E: 21, F: 21, G: 21, H: 21 };   // mỗi dãy 7 bàn: khối trái A–D (67 DN + 14 SV), khối phải E–H (60 Thầy cô + 22 SV), theo so-do-cho-ngoi.html
   var DN_ROWS = 'ABCD';          // dãy của Doanh nghiệp (bên trái); các dãy còn lại là Thầy cô & Sinh viên (bên phải)
   function parseSeat(s) {
     var t = String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/Đ/g, 'D');
@@ -497,7 +497,7 @@ body.showing .wrap { opacity: .12; filter: blur(6px); }
   // ===== camera =====
   // Tự mở camera (getUserMedia) và tự đọc QR: BarcodeDetector có sẵn trong Chrome (Mac, Android), jsQR cho Safari/iPad.
   var vid = $('vid'), stream = null, camIds = [], camIdx = -1, live = false, starting = false, watchdog = 0, loopTimer = 0;
-  var detector = null, canvas = document.createElement('canvas'), cctx = canvas.getContext('2d', { willReadFrequently: true });
+  var zoomPass = false, detector = null, canvas = document.createElement('canvas'), cctx = canvas.getContext('2d', { willReadFrequently: true });
   function camMsg(text) { var m = $('camMsg'); m.textContent = text || ''; m.classList.toggle('on', !!text); }
   // Website (máy chủ) gửi Permissions-Policy camera=() thì trình duyệt cấm camera, cho phép trong Chrome cũng không được
   function camPolicyBlocked() {
@@ -527,7 +527,7 @@ body.showing .wrap { opacity: .12; filter: blur(6px); }
     camMsg('Đang mở camera…');
     clearTimeout(watchdog);
     watchdog = setTimeout(function () { if (!live) { starting = false; camMsg('Camera chưa lên hình (đang ở bước: ' + step + '). Chạm vào đây để thử lại.'); } }, 12000);
-    var want = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    var want = { width: { ideal: 1920 }, height: { ideal: 1080 } };   // 1080p: mã QR nhỏ / đưa xa vẫn đủ nét
     var savedId = store.get('hndn26-kiosk-camid');   // camera đã chọn bằng "Đổi camera"; không còn thì getUserMedia thử lại camera mặc định
     if (camIds[camIdx]) want.deviceId = { exact: camIds[camIdx].deviceId }; else if (savedId) want.deviceId = { exact: savedId }; else want.facingMode = 'user';
     navigator.mediaDevices.getUserMedia({ video: want, audio: false })
@@ -558,7 +558,9 @@ body.showing .wrap { opacity: .12; filter: blur(6px); }
     }
     if (window.jsQR) {
       // chỉ đọc vùng vuông giữa hình (khách đưa QR vào khung), thu về 480px: jsQR trên iPad nhanh hơn ~2 lần
-      var w = vid.videoWidth, h = vid.videoHeight, side = Math.round(Math.min(w, h) * .9), sx = (w - side) / 2, sy = (h - side) / 2, out = Math.min(480, side);
+      // lượt chẵn: cả khung thu về 480px (QR to, đưa gần); lượt lẻ: phóng to vùng giữa, giữ độ phân giải gốc (QR nhỏ trong ảnh thư mời, đưa xa)
+      zoomPass = !zoomPass;
+      var w = vid.videoWidth, h = vid.videoHeight, side = Math.round(Math.min(w, h) * (zoomPass ? .5 : .9)), sx = (w - side) / 2, sy = (h - side) / 2, out = Math.min(zoomPass ? 720 : 480, side);
       canvas.width = out; canvas.height = out;
       cctx.drawImage(vid, sx, sy, side, side, 0, 0, out, out);
       var img = cctx.getImageData(0, 0, canvas.width, canvas.height);

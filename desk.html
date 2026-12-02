@@ -108,7 +108,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; display: grid
 (function () {
   'use strict';
   // Link Ứng dụng web (/exec) của project Apps Script check-in. Để nguyên thì trang hỏi link ở màn hình đăng nhập.
-  var API = 'https://script.google.com/macros/s/AKfycbx4zygakjnUJxnyfKvKFT7HS_Wkb7v5UzM2EuxKwbguG7Kklw8pJSiOm8L3lPihBVWGEg/exec';
+  var API = 'https://script.google.com/macros/s/AKfycbyo6-4WlQFgJpPsNz8LZqUzCZudvrd5WaXIAdK89WtvUvdc8EBVL9YiZA7MZ0mOtbfK1w/exec';
   var savedApi = function () { try { return localStorage.getItem('hndn26-api') || ''; } catch (e) { return ''; } };
   if (!/^https:\/\/script\.google\.com\//.test(API)) API = new URLSearchParams(location.search).get('api') || savedApi();
 
